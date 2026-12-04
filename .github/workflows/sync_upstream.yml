@@ -2,14 +2,14 @@ name: Sync with upstream
 
 on:
   schedule:
-    - cron: "0 5 * * *"   # every day at 05:00 UTC
+    - cron: "0 9 * * *"   # 3 AM Central Standard Time (4 AM during daylight saving)
   workflow_dispatch:       # lets you also run it by hand
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out my-main
+      - name: Check out vibes
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -28,11 +28,11 @@ jobs:
           # so this can never overwrite anything.
           git push origin upstream/main:refs/heads/main
 
-      - name: Rebase my-main onto upstream
+      - name: Rebase vibes onto upstream
         run: |
           if ! git rebase upstream/main; then
             git rebase --abort
             echo "::error::Rebase hit a conflict. Resolve it manually."
             exit 1
           fi
-          git push --force-with-lease origin my-main
+          git push --force-with-lease origin vibes
