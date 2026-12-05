@@ -1,10 +1,19 @@
+# Copyright 2004-2005 Joe Wreschnig, Michael Urman, Iñigo Serna
+#           2012 Christoph Reiter
+#           2012-2023 Nick Boultbee
+#           2017 Uriel Zajaczkovski
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
+
 from gi.repository import Gio, Gtk, GObject
 
 from quodlibet import _, qltk
-from quodlibet.qltk import add_css
-from quodlibet.qltk.icons import Icons
 from quodlibet.qltk.notif import StatusBar, TaskController
 from quodlibet.qltk.x import HighlightToggleButton
+
 
 class QueueButton(HighlightToggleButton):
     def __init__(self):

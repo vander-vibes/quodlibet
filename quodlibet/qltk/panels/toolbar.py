@@ -1,3 +1,13 @@
+# Copyright 2004-2005 Joe Wreschnig, Michael Urman, Iñigo Serna
+#           2012 Christoph Reiter
+#           2012-2023 Nick Boultbee
+#           2017 Uriel Zajaczkovski
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
+
 import os
 from gi.repository import Gtk
 
@@ -9,8 +19,7 @@ from quodlibet.qltk.info import SongInfo
 from quodlibet.qltk.x import Align
 from quodlibet.util import connect_destroy
 
-# from quodlibet.qltk.panels import register
-# @register("toolbar") <---- for automatic discovery later.
+
 class TopBar(Gtk.Toolbar):
     def __init__(self, parent, player, library):
         super().__init__()
