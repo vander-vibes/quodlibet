@@ -64,6 +64,8 @@ from quodlibet.util.path import uri_is_valid
 from quodlibet.qltk.window import PersistentWindowMixin, Window, on_first_map
 from quodlibet.qltk.songlistcolumns import CurrentColumn
 
+from quodlibet.qltk.panels import TopBar, QueueButton, StatusBarBox
+
 
 class PlayerOptions(GObject.Object):
     """Provides a simplified interface for playback options.
@@ -275,127 +277,6 @@ class MainSongList(SongList):
         iter = self.model.get_iter(indices)
         if player.go_to(iter, explicit=True, source=self.model):
             player.paused = False
-
-
-class TopBar(Gtk.Toolbar):
-    def __init__(self, parent, player, library):
-        super().__init__()
-
-        # play controls
-        control_item = Gtk.ToolItem()
-        self.insert(control_item, 0)
-        t = PlayControls(player, library.librarian)
-        self.volume = t.volume
-
-        # only restore the volume in case it is managed locally, otherwise
-        # this could affect the system volume
-        if not player.has_external_volume:
-            player.volume = config.getfloat("memory", "volume")
-
-        connect_destroy(player, "notify::volume", self._on_volume_changed)
-        control_item.add(t)
-
-        self.insert(Gtk.SeparatorToolItem(), 1)
-
-        info_item = Gtk.ToolItem()
-        self.insert(info_item, 2)
-        info_item.set_expand(True)
-
-        box = Gtk.Box(spacing=6)
-        info_item.add(box)
-        qltk.add_css(self, "GtkToolbar {padding: 3px;}")
-
-        self._pattern_box = Gtk.VBox(spacing=3)
-
-        # song text
-        info_pattern_path = os.path.join(quodlibet.get_user_dir(), "songinfo")
-        text = SongInfo(library.librarian, player, info_pattern_path)
-        self._pattern_box.pack_start(text, True, True, 0)
-        box.pack_start(self._pattern_box, True, True, 0)
-
-        # cover image
-        self.image = CoverImage(resize=True)
-        connect_destroy(player, "song-started", self.__new_song)
-
-        # FIXME: makes testing easier
-        if app.cover_manager:
-            connect_destroy(
-                app.cover_manager, "cover-changed", self.__song_art_changed, library
-            )
-
-        box.pack_start(Align(self.image, top=3, right=3), False, True, 0)
-
-        # On older Gtk+ (3.4, at least)
-        # setting a margin on CoverImage leads to errors and result in the
-        # QL window not being visible for some reason.
-        assert self.image.props.margin == 0
-
-        for child in self.get_children():
-            child.show_all()
-
-        context = self.get_style_context()
-        context.add_class("primary-toolbar")
-
-    def set_seekbar_widget(self, widget):
-        children = self._pattern_box.get_children()
-        if len(children) > 1:
-            self._pattern_box.remove(children[-1])
-
-        if widget:
-            self._pattern_box.pack_start(widget, False, True, 0)
-
-    def _on_volume_changed(self, player, *args):
-        config.set("memory", "volume", str(player.volume))
-
-    def __new_song(self, player, song):
-        self.image.set_song(song)
-
-    def __song_art_changed(self, player, songs, library):
-        self.image.refresh()
-
-
-class QueueButton(HighlightToggleButton):
-    def __init__(self):
-        # XXX: view-list isn't part of the fdo spec, so fall back t justify..
-        gicon = Gio.ThemedIcon.new_from_names(
-            [
-                "view-list-symbolic",
-                "format-justify-fill-symbolic",
-                "view-list",
-                "format-justify",
-            ]
-        )
-        image = Gtk.Image.new_from_gicon(gicon, Gtk.IconSize.SMALL_TOOLBAR)
-
-        super().__init__(image=image)
-
-        self.set_name("ql-queue-button")
-        qltk.add_css(
-            self,
-            """
-            #ql-queue-button {
-                padding: 0px;
-            }
-        """,
-        )
-        self.set_size_request(26, 26)
-
-        self.set_tooltip_text(_("Toggle queue visibility"))
-
-
-class StatusBarBox(Gtk.HBox):
-    def __init__(self, play_order, queue):
-        super().__init__(spacing=6)
-        self.pack_start(play_order, False, True, 0)
-        self.statusbar = StatusBar(TaskController.default_instance)
-        self.pack_start(self.statusbar, True, True, 0)
-        queue_button = QueueButton()
-        queue_button.bind_property(
-            "active", queue, "visible", GObject.BindingFlags.BIDIRECTIONAL
-        )
-        queue_button.props.active = queue.props.visible
-
-        self.pack_start(queue_button, False, True, 0)
 
 
 class PlaybackErrorDialog(ErrorMessage):
