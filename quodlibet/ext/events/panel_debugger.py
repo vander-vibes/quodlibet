@@ -8,7 +8,7 @@
 """Debugging aid for the panels in `quodlibet.qltk.panels`.
 
 Lists the panels of the main window, top to bottom, with switches to hide a
-panel or draw a border around it.
+panel, draw a border around it, or move it up and down.
 
 Panels are discovered by walking the main window's widget tree, so a new panel
 shows up here as soon as its class is defined in `quodlibet.qltk.panels`.
@@ -128,6 +128,52 @@ def set_shown(entry: Entry, shown: bool):
         container.hide()
 
 
+_original_order: list[Gtk.Widget] = []
+"""The children of the main box before the first move, to be able to undo it"""
+
+
+def can_move(window: Gtk.Window, entry: Entry, offset: int) -> bool:
+    """If `entry` has a neighbour to swap places with (-1: above, 1: below)"""
+    entries = find_entries(window)
+    containers = [e.container for e in entries]
+    if entry.container not in containers:
+        return False
+    return 0 <= containers.index(entry.container) + offset < len(entries)
+
+
+def move(window: Gtk.Window, entry: Entry, offset: int) -> bool:
+    """Swap `entry` with the entry above (offset -1) or below it (offset 1).
+
+    The neighbour can also be the main content block, so that a panel can be
+    moved past it. Panels never go above the menu bar, as that isn't listed.
+    Returns whether anything moved."""
+    if not can_move(window, entry, offset):
+        return False
+
+    root = window.get_child()
+    containers = [e.container for e in find_entries(window)]
+    neighbour = containers[containers.index(entry.container) + offset]
+
+    if not _original_order:
+        _original_order.extend(root.get_children())
+    root.reorder_child(entry.container, root.get_children().index(neighbour))
+    return True
+
+
+def has_moved() -> bool:
+    return bool(_original_order)
+
+
+def restore_order(window: Gtk.Window):
+    """Put the children of the main box back where they were"""
+    root = window.get_child()
+    # Whatever was removed from the box in the meantime is skipped
+    remaining = [w for w in _original_order if w.get_parent() is root]
+    for position, widget in enumerate(remaining):
+        root.reorder_child(widget, position)
+    _original_order.clear()
+
+
 def reset(window: Gtk.Window):
     """Undo everything this plugin did to the panels of `window`"""
     for entry in find_entries(window):
@@ -135,6 +181,7 @@ def reset(window: Gtk.Window):
             set_border(entry, False)
         if _has_class(entry.container, HIDDEN_CLASS):
             set_shown(entry, True)
+    restore_order(window)
 
 
 class PanelList(Gtk.Box):
@@ -154,11 +201,19 @@ class PanelList(Gtk.Box):
         self._body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.pack_start(self._body, False, True, 0)
 
+        buttons = Gtk.Box(spacing=6)
+        buttons.set_halign(Gtk.Align.START)
         refresh = Gtk.Button.new_from_icon_name(Icons.VIEW_REFRESH, Gtk.IconSize.BUTTON)
         refresh.set_tooltip_text(_("Reload the list of panels"))
-        refresh.set_halign(Gtk.Align.START)
         refresh.connect("clicked", lambda *args: self.refresh())
-        self._body.pack_end(refresh, False, True, 0)
+        buttons.pack_start(refresh, False, True, 0)
+        self._restore = Gtk.Button.new_from_icon_name(
+            Icons.EDIT_UNDO, Gtk.IconSize.BUTTON
+        )
+        self._restore.set_tooltip_text(_("Restore the original order"))
+        self._restore.connect("clicked", self._on_restore_clicked)
+        buttons.pack_start(self._restore, False, True, 0)
+        self._body.pack_end(buttons, False, True, 0)
 
         plugin_cls._views.add(self)
         self.connect("destroy", lambda *args: plugin_cls._views.discard(self))
@@ -175,6 +230,7 @@ class PanelList(Gtk.Box):
             self._table = None
 
         window = app.window
+        self._restore.set_sensitive(window is not None and has_moved())
         entries = find_entries(window) if window is not None else []
         if not entries:
             table = Gtk.Label(label=_("No panels found."), xalign=0)
@@ -187,7 +243,8 @@ class PanelList(Gtk.Box):
     def _build_table(self, entries: list[Entry]) -> Gtk.Grid:
         grid = Gtk.Grid(column_spacing=12, row_spacing=6)
 
-        for column, text in enumerate([_("#"), _("Panel"), _("Visible"), _("Border")]):
+        headers = [_("#"), _("Panel"), _("Visible"), _("Border"), _("Move")]
+        for column, text in enumerate(headers):
             header = Gtk.Label(xalign=0)
             header.set_markup(f"<b>{util.escape(text)}</b>")
             grid.attach(header, column, 0, 1, 1)
@@ -205,7 +262,7 @@ class PanelList(Gtk.Box):
                 note = Gtk.Label(xalign=0)
                 note.set_markup(f"<i>{util.escape(_('Not a panel yet'))}</i>")
                 note.get_style_context().add_class("dim-label")
-                grid.attach(note, 2, row, 2, 1)
+                grid.attach(note, 2, row, 3, 1)
                 continue
 
             title.set_text(entry.title)
@@ -218,7 +275,32 @@ class PanelList(Gtk.Box):
             border.connect("toggled", self._on_border_toggled, entry)
             grid.attach(border, 3, row, 1, 1)
 
+            grid.attach(self._build_move_buttons(entry), 4, row, 1, 1)
+
         return grid
+
+    def _build_move_buttons(self, entry: Entry) -> Gtk.Box:
+        box = Gtk.Box()
+        box.get_style_context().add_class("linked")
+        for icon, tooltip, offset in [
+            ("go-up-symbolic", _("Move up"), -1),
+            ("go-down-symbolic", _("Move down"), 1),
+        ]:
+            button = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+            button.set_tooltip_text(tooltip)
+            button.set_sensitive(can_move(app.window, entry, offset))
+            button.connect("clicked", self._on_move_clicked, entry, offset)
+            box.pack_start(button, False, True, 0)
+        return box
+
+    def _on_move_clicked(self, button, entry, offset):
+        move(app.window, entry, offset)
+        # The order changed, so the rows and which buttons work do as well
+        self.refresh()
+
+    def _on_restore_clicked(self, button):
+        restore_order(app.window)
+        self.refresh()
 
     def _on_visible_toggled(self, button, entry):
         set_shown(entry, button.get_active())
@@ -232,8 +314,9 @@ class PanelDebugger(EventPlugin):
     PLUGIN_NAME = _("Panel Debugger")
     PLUGIN_DESC = _(
         "Lists the panels of the main window, top to bottom. Each panel can be "
-        "hidden, or have a border drawn around it. For debugging and testing. "
-        "Nothing is saved, and everything is undone when the plugin is disabled."
+        "hidden, have a border drawn around it, or be moved up and down. For "
+        "debugging and testing. Nothing is saved, and everything is undone when "
+        "the plugin is disabled."
     )
     PLUGIN_ICON = Icons.APPLICATION_UTILITIES
 
@@ -260,6 +343,7 @@ class PanelDebugger(EventPlugin):
         cls = type(self)
         if app.window is not None:
             reset(app.window)
+        _original_order.clear()
         if cls._provider is not None:
             Gtk.StyleContext.remove_provider_for_screen(
                 Gdk.Screen.get_default(), cls._provider
