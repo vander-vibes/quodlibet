@@ -44,7 +44,6 @@ from quodlibet.qltk.playorder import (
 from quodlibet.qltk.pluginwin import PluginWindow
 from quodlibet.qltk.properties import SongProperties
 from quodlibet.qltk.prefs import PreferencesWindow
-from quodlibet.qltk.queue import QueueExpander
 from quodlibet.qltk.songlist import SongList, get_columns, set_columns
 from quodlibet.qltk.songmodel import PlaylistMux
 from quodlibet.qltk.x import Align, ScrolledWindow, Action
@@ -60,7 +59,7 @@ from quodlibet.util.path import uri_is_valid
 from quodlibet.qltk.window import PersistentWindowMixin, Window, on_first_map
 from quodlibet.qltk.songlistcolumns import CurrentColumn
 
-from quodlibet.qltk.panels import SongListPaned, StatusBarBox, TopBar
+from quodlibet.qltk.panels import QueuePanel, SongListPaned, StatusBarBox, TopBar
 
 
 class PlayerOptions(GObject.Object):
@@ -411,14 +410,7 @@ class QuodLibetWindow(Window, PersistentWindowMixin, AppWindow):
         self.song_scroller.set_shadow_type(Gtk.ShadowType.IN)
         self.song_scroller.add(self.songlist)
 
-        self.qexpander = QueueExpander(library, player)
-        self.qexpander.set_no_show_all(True)
-        self.qexpander.set_visible(config.getboolean("memory", "queue"))
-
-        def on_queue_visible(qex, param):
-            config.set("memory", "queue", str(qex.get_visible()))
-
-        self.qexpander.connect("notify::visible", on_queue_visible)
+        self.qexpander = QueuePanel(library, player)
 
         self.playlist = PlaylistMux(player, self.qexpander.model, self.songlist.model)
 
