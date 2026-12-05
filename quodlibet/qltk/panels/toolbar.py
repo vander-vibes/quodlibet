@@ -9,6 +9,7 @@
 # (at your option) any later version.
 
 import os
+
 from gi.repository import Gtk
 
 import quodlibet

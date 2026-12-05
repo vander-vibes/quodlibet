@@ -1,4 +1,15 @@
-from quodlibet.qltk.panels.toolbar import TopBar
-from quodlibet.qltk.panels.status import StatusBarBox
+from importlib import import_module
 
-__all__ = ["TopBar", "StatusBarBox"]
+_EXPORTS = {
+    "TopBar": "quodlibet.qltk.panels.toolbar",
+    "StatusBarBox": "quodlibet.qltk.panels.status",
+}
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    try:
+        module = import_module(_EXPORTS[name])
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+    return getattr(module, name)
