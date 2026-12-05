@@ -10,7 +10,7 @@
 
 import os
 
-from gi.repository import Gtk, Gdk, GLib, Gio, GObject
+from gi.repository import Gtk, Gdk, GLib, GObject
 from quodlibet.fsn import uri2fsn, fsnative, path2fsn
 
 import quodlibet
@@ -31,15 +31,11 @@ from quodlibet.update import UpdateDialog
 from quodlibet.formats.remote import RemoteFile
 from quodlibet.qltk.browser import LibraryBrowser, FilterMenu
 from quodlibet.qltk.chooser import choose_folders, choose_files, create_chooser_filter
-from quodlibet.qltk.controls import PlayControls
-from quodlibet.qltk.cover import CoverImage
 from quodlibet.qltk.getstring import GetStringDialog
 from quodlibet.qltk.bookmarks import EditBookmarks
 from quodlibet.qltk.shortcuts import show_shortcuts
-from quodlibet.qltk.info import SongInfo
 from quodlibet.qltk.information import Information
 from quodlibet.qltk.msg import ErrorMessage, WarningMessage
-from quodlibet.qltk.notif import StatusBar, TaskController
 from quodlibet.qltk.playorder import (
     PlayOrderWidget,
     RepeatSongForever,
@@ -52,7 +48,7 @@ from quodlibet.qltk.queue import QueueExpander
 from quodlibet.qltk.songlist import SongList, get_columns, set_columns
 from quodlibet.qltk.songmodel import PlaylistMux
 from quodlibet.qltk.x import RVPaned, Align, ScrolledWindow, Action
-from quodlibet.qltk.x import ToggleAction, RadioAction, HighlightToggleButton
+from quodlibet.qltk.x import ToggleAction, RadioAction
 from quodlibet.qltk.x import SeparatorMenuItem, MenuItem
 from quodlibet.qltk import Icons
 from quodlibet.qltk.about import AboutDialog
@@ -64,7 +60,7 @@ from quodlibet.util.path import uri_is_valid
 from quodlibet.qltk.window import PersistentWindowMixin, Window, on_first_map
 from quodlibet.qltk.songlistcolumns import CurrentColumn
 
-from quodlibet.qltk.panels import TopBar, QueueButton, StatusBarBox
+from quodlibet.qltk.panels import TopBar, StatusBarBox
 
 
 class PlayerOptions(GObject.Object):

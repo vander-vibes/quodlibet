@@ -3,7 +3,6 @@ from gi.repository import Gtk
 
 import quodlibet
 from quodlibet import app, config, qltk
-from quodlibet.qltk import add_css
 from quodlibet.qltk.controls import PlayControls
 from quodlibet.qltk.cover import CoverImage
 from quodlibet.qltk.info import SongInfo
